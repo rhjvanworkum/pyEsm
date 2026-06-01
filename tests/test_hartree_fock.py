@@ -3,6 +3,8 @@ Test Module for the Hartree Fock procedure with a CGTO basis_set set in the py_e
 
 
 """
+from pathlib import Path
+
 import pytest
 
 from py_esm.models.Molecule import Molecule
@@ -21,9 +23,14 @@ def test_scf_procedure():
         ]
     )
 
-    base_path = 'C:/Users/rhjva/PycharmProjects/pyESM/tests/data/'
+    data_dir = Path(__file__).parent / "data"
 
-    basis = PreComputedCgtoBasisSet(base_path + 's.dat', base_path + 't.dat', base_path + 'v.dat', base_path + 'eri.dat')
+    basis = PreComputedCgtoBasisSet(
+        str(data_dir / "s.dat"),
+        str(data_dir / "t.dat"),
+        str(data_dir / "v.dat"),
+        str(data_dir / "eri.dat"),
+    )
 
     evals, evecs, energy = hf_mol(mol, basis)
 

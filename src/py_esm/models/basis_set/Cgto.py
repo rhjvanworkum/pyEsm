@@ -1,6 +1,21 @@
 import numpy as np
-from scipy.special import factorial2 as fact2
 from scipy.special import hyp1f1
+
+
+def fact2(n):
+    """Double factorial ``n!!`` using the legacy convention ``n!! = 1`` for ``n <= 0``.
+
+    ``scipy.special.factorial2`` changed in scipy >= 1.11 to return ``0`` for negative
+    arguments. The CGTO normalization below evaluates ``fact2(2*l - 1)``, which is
+    ``fact2(-1)`` for s-orbitals (l = 0); the old convention of ``1`` is required,
+    otherwise the normalization divides by zero and the SCF diverges. This restores
+    the original numerics independently of the installed scipy version.
+    """
+    result = 1.0
+    while n > 1:
+        result *= n
+        n -= 2
+    return result
 
 
 class ContractedGaussianOrbital:
