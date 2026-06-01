@@ -1,53 +1,73 @@
-"""
-This File is used to serve the pyEsm module for the front-end on CodingChemistry.com
+"""Flask backend that serves the pyEsm module to the CodingChemistry.com front-end.
+
+The API is intentionally stateful: ``/api/set_molecule`` must be called first to
+load a molecule; subsequent calls operate on that molecule (and, for slicing, on
+the most recently computed potential-energy surface). The shared state is held in
+a single :class:`_SessionState` instance rather than loose module globals.
+
+Run locally with ``uv run python backend.py`` (set ``FLASK_DEBUG=1`` for debug mode);
+in production it is served via ``gunicorn backend:app`` (see Procfile).
 """
 
+import json
+import math
+import os
+from itertools import permutations
+
+import numpy as np
 from flask import Flask, jsonify, request
 from flask_cors import CORS, cross_origin
-from itertools import permutations
-import math
-import numpy as np
-import json
 
-from py_esm.models.Molecule import Molecule
-from py_esm.models.PES import PESConstructor
 from py_esm.models.basis_set.CgtoBasisSet import CgtoBasisSet
-from py_esm.models.methods.hartree_fock import hf_mol, hf_mol_iterated
-from py_esm.models.methods.mp2 import mp2_mol
 from py_esm.models.methods.ccsd import ccsd_mol
 from py_esm.models.methods.dft import dft_mol
+from py_esm.models.methods.hartree_fock import hf_mol, hf_mol_iterated
+from py_esm.models.methods.mp2 import mp2_mol
+from py_esm.models.Molecule import Molecule
+from py_esm.models.PES import PESConstructor
 
 app = Flask(__name__)
 CORS(app)
-app.config['CORS_HEADERS'] = 'Content-Type'
+app.config["CORS_HEADERS"] = "Content-Type"
 
-def unique(list, len):
-    dict = []
-    npr = math.factorial(len)
+methods_dict = {"Hartree-Fock": hf_mol, "MP2": mp2_mol, "CCSD": ccsd_mol, "DFT-LSDA": dft_mol}
 
-    for item in list:
+
+class _SessionState:
+    """Holds the molecule and PES shared across requests (single-session server)."""
+
+    def __init__(self):
+        self.molecule: Molecule | None = None
+        self.pes: PESConstructor | None = None
+
+
+state = _SessionState()
+
+
+def unique(items, order):
+    """Return items that are unique up to permutation of their ``order`` entries."""
+    result = []
+    npr = math.factorial(order)
+
+    for item in items:
         i = 0
-        for c in permutations(item, len):
-            if c in dict:
+        for c in permutations(item, order):
+            if c in result:
                 break
             i += 1
 
-        if (i == npr):
-            dict.append(item)
+        if i == npr:
+            result.append(item)
 
-    return dict
+    return result
+
 
 def read_url_arg(arg):
-    args = []
-
     if len(arg) == 0:
-        args = []
+        return []
     elif len(arg) == 1:
-        args = [int(arg)]
-    else:
-        args = [int(i) for i in arg.split(',')]
-
-    return args
+        return [int(arg)]
+    return [int(i) for i in arg.split(",")]
 
 
 class NumpyEncoder(json.JSONEncoder):
@@ -57,65 +77,57 @@ class NumpyEncoder(json.JSONEncoder):
         return json.JSONEncoder.default(self, obj)
 
 
-methods_dict = {
-    'Hartree-Fock': hf_mol,
-    'MP2': mp2_mol,
-    'CCSD': ccsd_mol,
-    'DFT-LSDA': dft_mol
-}
-
-global m
-global pes
+def _cors_json(message):
+    """jsonify a message and attach the permissive CORS header used by the front-end."""
+    response = jsonify(message)
+    response.headers.add("Access-Control-Allow-Origin", "*")
+    return response
 
 
-@app.route('/api/set_molecule', methods=['GET'])
+@app.route("/api/set_molecule", methods=["GET"])
 @cross_origin()
 def set_molecule():
-    global m
-    m = Molecule(request.args['smiles'])
+    m = Molecule(request.args["smiles"])
+    state.molecule = m
 
     bonds = unique([(m.atoms[b[0]].atom, m.atoms[b[1]].atom) for b in m.bonds], 2)
     angles = unique([(m.atoms[a[0]].atom, m.atoms[a[1]].atom, m.atoms[a[2]].atom) for a in m.angles], 3)
     dof = bonds + angles
 
     message = {
-        'atoms': [[a.atom, a.coordinates.tolist()] for a in m.atoms],
-        'bonds': m.bonds,
-        'bond_orders': m.bond_orders,
-        'dofs': dof
+        "atoms": [[a.atom, a.coordinates.tolist()] for a in m.atoms],
+        "bonds": m.bonds,
+        "bond_orders": m.bond_orders,
+        "dofs": dof,
     }
 
-    response = jsonify(message)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    return response
+    return _cors_json(message)
 
 
-@app.route('/api/set_geometry', methods=['POST'])
+@app.route("/api/set_geometry", methods=["POST"])
 @cross_origin()
 def set_geometry():
-    global m
+    m = state.molecule
 
     data = request.json
 
     m.set_geometry(data["value"], data["dof"])
 
-    print(' completed geometry request ')
+    print(" completed geometry request ")
 
     message = {
-        'atoms': [[a.atom, a.coordinates.tolist()] for a in m.atoms],
+        "atoms": [[a.atom, a.coordinates.tolist()] for a in m.atoms],
     }
 
-    response = jsonify(message)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    return response
+    return _cors_json(message)
 
 
-@app.route('/api/view_orbitals', methods=['GET'])
+@app.route("/api/view_orbitals", methods=["GET"])
 @cross_origin()
 def view_orbitals():
-    global m
+    m = state.molecule
 
-    basis_set = request.args['basis']
+    basis_set = request.args["basis"]
 
     basis = CgtoBasisSet(m, basis_set)
     MO, C = hf_mol_iterated(m, basis)
@@ -133,61 +145,55 @@ def view_orbitals():
         bfss.append([bfs.origin.tolist(), bfs.ang_mom, bfs.coeffs.tolist(), bfs.exponents.tolist()])
 
     message = {
-        'E': [mo.tolist() for mo in MO],
-        'C': [c.tolist() for c in C],
-        'basis_functions': bfss,
-        'box': [[np.min(bf_pos_x), np.min(bf_pos_y), np.min(bf_pos_z)],
-                [np.max(bf_pos_x), np.max(bf_pos_y), np.max(bf_pos_z)]]
+        "E": [mo.tolist() for mo in MO],
+        "C": [c.tolist() for c in C],
+        "basis_functions": bfss,
+        "box": [
+            [np.min(bf_pos_x), np.min(bf_pos_y), np.min(bf_pos_z)],
+            [np.max(bf_pos_x), np.max(bf_pos_y), np.max(bf_pos_z)],
+        ],
     }
 
-    response = jsonify(message)
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    return response
+    return _cors_json(message)
 
 
-@app.route('/api/run_job', methods=['POST'])
+@app.route("/api/run_job", methods=["POST"])
 @cross_origin()
 def run_job():
-    global m, pes, done
-
-    done = False
     data = request.json
 
-    num_axis = len(data['axis'])
+    num_axis = len(data["axis"])
 
     length = []
     axis = []
     dofs = []
 
     for i in range(num_axis):
-        length.append(int((data['axis'][i]['max'] - data['axis'][i]['min']) / data['axis'][i]['interval'] + 1))
-        axis.append(np.linspace(data['axis'][i]['min'], data['axis'][i]['max'], length[i]))
-        dofs.append(data['axis'][i]['dof'])
+        length.append(int((data["axis"][i]["max"] - data["axis"][i]["min"]) / data["axis"][i]["interval"] + 1))
+        axis.append(np.linspace(data["axis"][i]["min"], data["axis"][i]["max"], length[i]))
+        dofs.append(data["axis"][i]["dof"])
 
-    basis = data['basis']
-    method = methods_dict[data['method']]
+    basis = data["basis"]
+    method = methods_dict[data["method"]]
 
-    pes = PESConstructor(m, basis, axis, dofs, method, length, num_axis)
+    pes = PESConstructor(state.molecule, basis, axis, dofs, method, length, num_axis)
     pes.loop_through_coordinates(num_axis)
+    state.pes = pes
 
-    response = jsonify({'message': 'succes'})
-    response.headers.add("Access-Control-Allow-Origin", "*")
-    return response
+    return _cors_json({"message": "succes"})
 
 
-@app.route('/api/get_slice', methods=['GET'])
+@app.route("/api/get_slice", methods=["GET"])
 @cross_origin()
 def get_slice():
-    global pes
+    indices = read_url_arg(request.args["indices"])
+    values = read_url_arg(request.args["values"])
 
-    indices = read_url_arg(request.args['indices'])
-    values = read_url_arg(request.args['values'])
+    data = state.pes.get_slice(indices, values)
 
-    data = pes.get_slice(indices, values)
-
-    return json.dumps({'output': data}, cls=NumpyEncoder)
+    return json.dumps({"output": data}, cls=NumpyEncoder)
 
 
-if __name__ == '__main__':
-
-    app.run(port=5000, debug=True, use_reloader=False)
+if __name__ == "__main__":
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(port=5000, debug=debug, use_reloader=False)

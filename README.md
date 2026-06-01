@@ -1,33 +1,117 @@
 # pyEsm
 
-pyEsm is a personal attempt at building a quantum chemistry software package in python.
-The focus for this project was therefore more so about learning and not so much about building the fastest & most optimized quantum chemistry package.
+A from-scratch quantum-chemistry package in Python — electronic-structure energies
+(Hartree-Fock, MP2, CCSD, DFT) from a SMILES string.
 
-#### Installation
-Installation is recommended through Conda:
-- Make sure you have a working installation of openbabel on your computer
-- Git clone the pyEsm project
-- Inside pyEsm, type: 'conda env create -f environment.yml'
-- next: 'conda activate pyEsmFinal'
-- run 'pytest' in the terminal, to see if the environment creation was succesfull
-- run: 'python backend.py' to start the Flask server
+pyEsm is a learning-focused project: the goal is clear, readable implementations of
+the core electronic-structure methods, not raw performance. Molecular Gaussian
+integrals are evaluated with the McMurchie-Davidson scheme (Helgaker, Jørgensen &
+Olsen, *Molecular Electronic-Structure Theory*, ch. 9).
 
-#### Molecules
-Energy calculations can be performed on Molecule objects, which can be initiated using a SMILES string. 
+## Methods
 
-#### The following methods are currently implemented:
-- (HF) Restricted Hartree Fock
-- (MP2) Moller-Presset 2nd order perturbation theory
-- (CCSD) Coupled Cluster single-double excitations
-- (DFT) Density Functional theory using a LSDA functional
+| Method   | Description                                            |
+|----------|--------------------------------------------------------|
+| HF       | Restricted Hartree-Fock (with DIIS)                    |
+| MP2      | Møller-Plesset 2nd-order perturbation theory           |
+| CCSD     | Coupled cluster, singles and doubles                   |
+| DFT-LSDA | Density functional theory, local spin-density approx.  |
 
-#### Basis-sets
-The basis-set data is fetched via the basis set exchange API: https://www.basissetexchange.org/.
-Most available basis-sets that can be found there will also work in pyEsm.
+Basis sets are fetched on demand from the [Basis Set Exchange](https://www.basissetexchange.org/);
+most basis sets available there work here. See [ISSUES.md](ISSUES.md) for known
+limitations (notably: only s/p shells are reliable).
 
-#### Evaluation of Molecular Gaussian Integrals
-The McMurchie-Davidson scheme was used for evaluating the gaussian integrals,
-largely based on Chapter 9 of the book 'Molecular Electronic-Structure Theory' by 
-Helgaker, Jorgensen & Olsen.
+## Install
 
-##### For Further information see the tests folder
+pyEsm uses [uv](https://docs.astral.sh/uv/) for environment and dependency management.
+
+```bash
+git clone https://github.com/rhjvanworkum/pyEsm.git
+cd pyEsm
+uv sync                 # creates .venv and installs everything (incl. OpenBabel)
+```
+
+OpenBabel is installed automatically via the `openbabel-wheel` package — no conda
+required. To also install the optional web backend dependencies:
+
+```bash
+uv sync --extra web
+```
+
+## Quickstart
+
+```python
+from py_esm.models.Molecule import Molecule
+from py_esm.models.basis_set.CgtoBasisSet import CgtoBasisSet
+from py_esm.models.methods.hartree_fock import hf_mol
+
+mol = Molecule("[HH]")              # H2 from SMILES (OpenBabel builds 3-D coords)
+basis = CgtoBasisSet(mol, "sto-3g") # fetches STO-3G from basissetexchange.org
+energies, coeffs, total = hf_mol(mol, basis)
+print(total)                        # total HF energy in Hartree
+```
+
+Run it without writing any code:
+
+```bash
+uv run examples/water_hartree_fock_offline.py   # offline, bundled integrals
+uv run examples/hartree_fock_from_smiles.py      # full SMILES->energy (needs network)
+```
+
+## Usage
+
+See the [`examples/`](examples/) directory for runnable, self-contained scripts:
+
+- **`water_hartree_fock_offline.py`** — restricted HF on water using bundled
+  pre-computed integrals; fully offline and deterministic.
+- **`hartree_fock_from_smiles.py`** — the full SMILES → molecule → HF/MP2/CCSD
+  workflow on H2 (fetches a basis set over the network).
+
+The four method entry points share the same signature, `method_mol(mol, basis)`,
+returning `(orbital_energies, mo_coefficients, total_energy)`:
+`hf_mol`, `mp2_mol`, `ccsd_mol`, `dft_mol`.
+
+### Web backend
+
+A small Flask API (used by the CodingChemistry.com front-end) lives in
+[`backend.py`](backend.py):
+
+```bash
+uv sync --extra web
+uv run python backend.py            # http://localhost:5000 (set FLASK_DEBUG=1 for debug)
+```
+
+## Project structure
+
+```
+src/py_esm/
+├── models/
+│   ├── Molecule.py            # SMILES -> 3-D molecule, bonds/angles/torsions, geometry
+│   ├── Atom.py
+│   ├── PES.py                 # potential-energy-surface scans
+│   ├── basis_set/             # contracted Gaussians + McMurchie-Davidson integrals
+│   ├── methods/               # hf, mp2, ccsd, dft entry points
+│   │   └── scf/               # Hartree-Fock & Kohn-Sham SCF procedures
+│   └── grid/                  # DFT integration grids (Lebedev + Gauss-Legendre)
+├── helpers/                   # DFT exchange-correlation, geometry helpers
+└── utils/                     # elements, linear algebra, quadrature data
+backend.py                     # Flask API (optional `web` extra)
+examples/                      # runnable examples + bundled sample data
+tests/                         # pytest suite (offline; cached basis data)
+```
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
+
+```bash
+uv sync --extra web
+uv run pytest          # tests (offline & deterministic)
+uv run ruff check      # lint
+uv run ruff format     # format
+uv run mypy            # type check
+```
+
+## License
+
+[MIT](LICENSE).
