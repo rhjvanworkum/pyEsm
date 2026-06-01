@@ -34,18 +34,16 @@ class ContractedGaussianOrbital:
 
         self.normalize()
 
-
     def __call__(self, x, y, z):
         i, j, k = self.ang_mom
         dx, dy, dz = x - self.origin[0], y - self.origin[1], z - self.origin[2]
-        d2 = dx ** 2 + dy ** 2 + dz ** 2
+        d2 = dx**2 + dy**2 + dz**2
 
         value = 0.0
         for idx, coef in enumerate(self.coeffs):
-            value += self.norm[idx] * coef * dx ** i * dy ** j * dz ** k * np.exp(-self.exponents[idx] * d2)
+            value += self.norm[idx] * coef * dx**i * dy**j * dz**k * np.exp(-self.exponents[idx] * d2)
 
         return value
-
 
     def normalize(self):
         """
@@ -58,23 +56,34 @@ class ContractedGaussianOrbital:
 
         # Normalization of the gaussian primitives
         assert isinstance(self.ang_mom, tuple)
-        self.norm = np.sqrt(np.power(2, 2 * L + 1.5) *
-                        np.power(self.exponents, L + 1.5) /
-                        fact2(2 * self.ang_mom[0] - 1) /
-                        fact2(2 * self.ang_mom[1] - 1) /
-                        fact2(2 * self.ang_mom[2] - 1) /
-                        np.power(np.pi, 1.5))
+        self.norm = np.sqrt(
+            np.power(2, 2 * L + 1.5)
+            * np.power(self.exponents, L + 1.5)
+            / fact2(2 * self.ang_mom[0] - 1)
+            / fact2(2 * self.ang_mom[1] - 1)
+            / fact2(2 * self.ang_mom[2] - 1)
+            / np.power(np.pi, 1.5)
+        )
 
         # Normalization fo the contracted gaussians
-        prefactor = np.power(np.pi, 1.5) * fact2(2 * self.ang_mom[0] - 1) * \
-                                           fact2(2 * self.ang_mom[1] - 1) * \
-                                           fact2(2 * self.ang_mom[2] - 1) / np.power(2.0, L)
+        prefactor = (
+            np.power(np.pi, 1.5)
+            * fact2(2 * self.ang_mom[0] - 1)
+            * fact2(2 * self.ang_mom[1] - 1)
+            * fact2(2 * self.ang_mom[2] - 1)
+            / np.power(2.0, L)
+        )
 
         N = 0.0
         for a in range(self.n_gaussians):
             for b in range(self.n_gaussians):
-                N += self.norm[a] * self.norm[b] * self.coeffs[a] * self.coeffs[b] / \
-                     np.power(self.exponents[a] + self.exponents[b], L + 1.5)
+                N += (
+                    self.norm[a]
+                    * self.norm[b]
+                    * self.coeffs[a]
+                    * self.coeffs[b]
+                    / np.power(self.exponents[a] + self.exponents[b], L + 1.5)
+                )
 
         N *= prefactor
         N = np.power(N, -0.5)
@@ -103,17 +112,21 @@ def E(a, b, i, j, t, Xab):
         return 0.0
     # starting case
     elif i == j == t == 0:
-        return np.exp(-mu * Xab ** 2)  # K_AB
+        return np.exp(-mu * Xab**2)  # K_AB
     # j index is equivalent to starting case -> decrement index i
     elif j == 0:
-        return (1 / (2 * p)) * E(a, b, i - 1, j, t - 1, Xab) + \
-               (mu * Xab / a) * E(a, b, i - 1, j, t, Xab) + \
-               (t + 1) * E(a, b, i - 1, j, t + 1, Xab)
+        return (
+            (1 / (2 * p)) * E(a, b, i - 1, j, t - 1, Xab)
+            + (mu * Xab / a) * E(a, b, i - 1, j, t, Xab)
+            + (t + 1) * E(a, b, i - 1, j, t + 1, Xab)
+        )
     # decrement index j
     else:
-        return (1 / (2 * p)) * E(a, b, i, j - 1, t - 1, Xab) + \
-               (mu * Xab / b) * E(a, b, i, j - 1, t, Xab) + \
-               (t + 1) * E(a, b, i, j - 1, t + 1, Xab)
+        return (
+            (1 / (2 * p)) * E(a, b, i, j - 1, t - 1, Xab)
+            + (mu * Xab / b) * E(a, b, i, j - 1, t, Xab)
+            + (t + 1) * E(a, b, i, j - 1, t + 1, Xab)
+        )
 
 
 def overlap(a, ijk, A, b, lmn, B):
@@ -137,7 +150,7 @@ def overlap(a, ijk, A, b, lmn, B):
     return S_x * S_y * S_z * (np.pi / (a + b)) ** 1.5
 
 
-def S(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital) -> float:
+def S(Ga: ContractedGaussianOrbital, Gb: ContractedGaussianOrbital) -> float:
     """
     Evalues the overlap integral between two CGTO functions
     :param Ga: ContractedGaussianOrbital 1
@@ -149,8 +162,13 @@ def S(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital) -> float:
     for index1, coeffs1 in enumerate(Ga.coeffs):
         for index2, coeffs2 in enumerate(Gb.coeffs):
             # apply the PGTO normalization constant here
-            s += Ga.norm[index1] * Gb.norm[index2] * coeffs1 * coeffs2 * \
-                 overlap(Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin)
+            s += (
+                Ga.norm[index1]
+                * Gb.norm[index2]
+                * coeffs1
+                * coeffs2
+                * overlap(Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin)
+            )
 
     return s
 
@@ -170,16 +188,25 @@ def kinetic(a, ijk, A, b, lmn, B):
     l, m, n = lmn
 
     term0 = b * (2 * (l + m + n) + 3) * overlap(a, ijk, A, b, lmn, B)
-    term1 = -2 * b ** 2 * (overlap(a, ijk, A, b, (l + 2, m, n), B) +
-                           overlap(a, ijk, A, b, (l, m + 2, n), B) +
-                           overlap(a, ijk, A, b, (l, m, n + 2), B))
-    term2 = -0.5 * (l * (l + 1) * overlap(a, ijk, A, b, (l - 2, m, n), B) +
-                    m * (m + 1) * overlap(a, ijk, A, b, (l, m - 2, n), B) +
-                    n * (n + 1) * overlap(a, ijk, A, b, (l, m, n - 2), B))
+    term1 = (
+        -2
+        * b**2
+        * (
+            overlap(a, ijk, A, b, (l + 2, m, n), B)
+            + overlap(a, ijk, A, b, (l, m + 2, n), B)
+            + overlap(a, ijk, A, b, (l, m, n + 2), B)
+        )
+    )
+    term2 = -0.5 * (
+        l * (l + 1) * overlap(a, ijk, A, b, (l - 2, m, n), B)
+        + m * (m + 1) * overlap(a, ijk, A, b, (l, m - 2, n), B)
+        + n * (n + 1) * overlap(a, ijk, A, b, (l, m, n - 2), B)
+    )
 
     return term0 + term1 + term2
 
-def T(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital) -> float:
+
+def T(Ga: ContractedGaussianOrbital, Gb: ContractedGaussianOrbital) -> float:
     """
     Evalues the kinetic integral between two CGTO functions
     :param Ga: ContractedGaussianOrbital 1
@@ -190,8 +217,13 @@ def T(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital) -> float:
     t = 0.0
     for index1, coeffs1 in enumerate(Ga.coeffs):
         for index2, coeffs2 in enumerate(Gb.coeffs):
-            t += Ga.norm[index1] * Gb.norm[index2] * coeffs1 * coeffs2 * \
-                 kinetic(Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin)
+            t += (
+                Ga.norm[index1]
+                * Gb.norm[index2]
+                * coeffs1
+                * coeffs2
+                * kinetic(Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin)
+            )
 
     return t
 
@@ -221,7 +253,7 @@ def R(t, u, v, n, p, PCx, PCy, PCz, Xpc) -> float:
     :return:
     """
 
-    x = p * Xpc ** 2
+    x = p * Xpc**2
 
     value = 0.0
     # TODO : Why do we keep adding to the value here while recursing at the same time
@@ -275,14 +307,18 @@ def nuclear_attraction(a, ijk, A, b, lmn, B, C):
     for t in range(i + l + 1):
         for u in range(j + m + 1):
             for v in range(k + n + 1):
-                value += E(a, b, i, l, t, AB[0]) * E(a, b, j, m, u, AB[1]) * E(a, b, k, n, v, AB[2]) * \
-                         R(t, u, v, 0, p, PC[0], PC[1], PC[2], Xpc)
+                value += (
+                    E(a, b, i, l, t, AB[0])
+                    * E(a, b, j, m, u, AB[1])
+                    * E(a, b, k, n, v, AB[2])
+                    * R(t, u, v, 0, p, PC[0], PC[1], PC[2], Xpc)
+                )
 
     value *= 2 * np.pi / p
     return value
 
 
-def V(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital, C : np.ndarray) -> float:
+def V(Ga: ContractedGaussianOrbital, Gb: ContractedGaussianOrbital, C: np.ndarray) -> float:
     """
     Evalues the nuclear attraction integral between two CGTO functions
     :param Ga: ContractedGaussianOrbital 1
@@ -294,8 +330,15 @@ def V(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital, C : np.nda
     v = 0.0
     for index1, coeffs1 in enumerate(Ga.coeffs):
         for index2, coeffs2 in enumerate(Gb.coeffs):
-            v += Ga.norm[index1] * Gb.norm[index2] * coeffs1 * coeffs2 * \
-                 nuclear_attraction(Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin, C)
+            v += (
+                Ga.norm[index1]
+                * Gb.norm[index2]
+                * coeffs1
+                * coeffs2
+                * nuclear_attraction(
+                    Ga.exponents[index1], Ga.ang_mom, Ga.origin, Gb.exponents[index2], Gb.ang_mom, Gb.origin, C
+                )
+            )
 
     return v
 
@@ -323,21 +366,21 @@ def dipole(a, ijk, A, b, lmn, B, C, direction):
     S2 = E(a, b, j, m, 0, A[1] - B[1])
     S3 = E(a, b, k, n, 0, A[2] - B[2])
 
-    if direction.lower() == 'x':
+    if direction.lower() == "x":
         Xpc = P[0] - C[0]
         D = E(a, b, i, l, 1, A[0] - B[0]) + Xpc * E(a, b, i, l, 0, A[0] - B[0])
-        return D * S2 * S3 * np.power(np.pi/(a+b), 1.5)
-    elif direction.lower() == 'y':
+        return D * S2 * S3 * np.power(np.pi / (a + b), 1.5)
+    elif direction.lower() == "y":
         Ypc = P[1] - C[1]
         D = E(a, b, j, m, 1, A[1] - B[1]) + Ypc * E(a, b, j, m, 0, A[1] - B[1])
-        return S1 * D * S3 * np.power(np.pi/(a+b), 1.5)
-    elif direction.lower() == 'z':
+        return S1 * D * S3 * np.power(np.pi / (a + b), 1.5)
+    elif direction.lower() == "z":
         Zpc = P[2] - C[2]
         D = E(a, b, k, n, 1, A[2] - B[2]) + Zpc * E(a, b, k, n, 0, A[2] - B[2])
-        return S1 * S2 * D * np.power(np.pi/(a+b), 1.5)
+        return S1 * S2 * D * np.power(np.pi / (a + b), 1.5)
 
 
-def Mu(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital, C : np.ndarray, direction):
+def Mu(Ga: ContractedGaussianOrbital, Gb: ContractedGaussianOrbital, C: np.ndarray, direction):
     """
     Evalues the 2nd order moment (dipole) integral between two CGTO functions
     :param Ga: ContractedGaussianOrbital 1
@@ -353,9 +396,22 @@ def Mu(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital, C : np.nd
             # print(Ga.norm[index1] * Gb.norm[index2] * coef1 * coef2 * dipole(Ga.exponents[index1], Ga.ang_mom, Ga.origin,
             #                                                                  Gb.exponents[index2], Gb.ang_mom, Gb.origin,
             #                                                                  C, direction))
-            mu += Ga.norm[index1] * Gb.norm[index2] * coef1 * coef2 * dipole(Ga.exponents[index1], Ga.ang_mom, Ga.origin,
-                                                                             Gb.exponents[index2], Gb.ang_mom, Gb.origin,
-                                                                             C, direction)
+            mu += (
+                Ga.norm[index1]
+                * Gb.norm[index2]
+                * coef1
+                * coef2
+                * dipole(
+                    Ga.exponents[index1],
+                    Ga.ang_mom,
+                    Ga.origin,
+                    Gb.exponents[index2],
+                    Gb.ang_mom,
+                    Gb.origin,
+                    C,
+                    direction,
+                )
+            )
     return mu
 
 
@@ -388,21 +444,27 @@ def electron_repulsion(a, ijk, A, b, lmn, B, c, xyz, C, d, rst, D):
                 for tau in range(x + r + 1):
                     for nu in range(y + s + 1):
                         for phi in range(z + t2 + 1):
-                            value += E(a, b, i, l, t, AB[0]) * \
-                                     E(a, b, j, m, u, AB[1]) * \
-                                     E(a, b, k, n, v, AB[2]) * \
-                                     E(c, d, x, r, tau, CD[0]) * \
-                                     E(c, d, y, s, nu, CD[1]) * \
-                                     E(c, d, z, t2, phi, CD[2]) * \
-                                     (-1) ** (tau + nu + phi) * \
-                                     R(t + tau, u + nu, v + phi, 0, alpha, PQ[0], PQ[1], PQ[2], RPQ)
+                            value += (
+                                E(a, b, i, l, t, AB[0])
+                                * E(a, b, j, m, u, AB[1])
+                                * E(a, b, k, n, v, AB[2])
+                                * E(c, d, x, r, tau, CD[0])
+                                * E(c, d, y, s, nu, CD[1])
+                                * E(c, d, z, t2, phi, CD[2])
+                                * (-1) ** (tau + nu + phi)
+                                * R(t + tau, u + nu, v + phi, 0, alpha, PQ[0], PQ[1], PQ[2], RPQ)
+                            )
 
-    value *= (2 * np.pi ** 2.5 / (p * q * np.sqrt(p + q)))
+    value *= 2 * np.pi**2.5 / (p * q * np.sqrt(p + q))
     return value
 
 
-def ERI(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital,
-        Gc : ContractedGaussianOrbital, Gd : ContractedGaussianOrbital) -> float:
+def ERI(
+    Ga: ContractedGaussianOrbital,
+    Gb: ContractedGaussianOrbital,
+    Gc: ContractedGaussianOrbital,
+    Gd: ContractedGaussianOrbital,
+) -> float:
     """
     Returns multi electron integral
     :param Ga:
@@ -417,10 +479,28 @@ def ERI(Ga : ContractedGaussianOrbital, Gb : ContractedGaussianOrbital,
         for index2, coeffs2 in enumerate(Gb.coeffs):
             for index3, coeffs3 in enumerate(Gc.coeffs):
                 for index4, coeffs4 in enumerate(Gd.coeffs):
-                    eri += Ga.norm[index1] * Gb.norm[index2] * Gc.norm[index3] * Gd.norm[index4] * \
-                           coeffs1 * coeffs2 * coeffs3 * coeffs4 * \
-                           electron_repulsion(Ga.exponents[index1], Ga.ang_mom, Ga.origin,
-                                              Gb.exponents[index2], Gb.ang_mom, Gb.origin,
-                                              Gc.exponents[index3], Gc.ang_mom, Gc.origin,
-                                              Gd.exponents[index4], Gd.ang_mom, Gd.origin)
+                    eri += (
+                        Ga.norm[index1]
+                        * Gb.norm[index2]
+                        * Gc.norm[index3]
+                        * Gd.norm[index4]
+                        * coeffs1
+                        * coeffs2
+                        * coeffs3
+                        * coeffs4
+                        * electron_repulsion(
+                            Ga.exponents[index1],
+                            Ga.ang_mom,
+                            Ga.origin,
+                            Gb.exponents[index2],
+                            Gb.ang_mom,
+                            Gb.origin,
+                            Gc.exponents[index3],
+                            Gc.ang_mom,
+                            Gc.origin,
+                            Gd.exponents[index4],
+                            Gd.ang_mom,
+                            Gd.origin,
+                        )
+                    )
     return eri

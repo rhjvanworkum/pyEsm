@@ -3,8 +3,13 @@ import numpy as np
 from py_esm.models.methods.scf.HartreeFockProcedure import HartreeFockProcedure
 
 
-def ccsd_mol(mol, basis):
-
+def ccsd_mol(mol, basis) -> tuple[np.ndarray, np.ndarray, float]:
+    """
+    CCSD calculation on a molecule.
+    :param mol: Molecule Object
+    :param basis: basis set providing the one- and two-electron integrals
+    :return: orbital energies, MO coefficients and HF+CCSD total energy (Hartree)
+    """
     scf = HartreeFockProcedure(mol, basis)
     scf.run_hf(1e-12, DIIS=True)
 
@@ -13,8 +18,7 @@ def ccsd_mol(mol, basis):
     return scf.E, scf.C, (scf.energy + calculator.calculate(scf.E))
 
 
-class CCSDEnergyCalculator():
-
+class CCSDEnergyCalculator:
     def __init__(self, N, dim, multi_electron_tensor):
         self.N = N
         self.spatial_dim = dim
@@ -41,7 +45,7 @@ class CCSDEnergyCalculator():
                         spin_int[p, q, r, s] = value1 - value2
 
         # orbital energy values from HF calculation
-        fs = np.zeros((self.dim))
+        fs = np.zeros(self.dim)
         for i in range(self.dim):
             fs[i] = e_values[i // 2]
         fs = np.diag(fs)
@@ -97,7 +101,6 @@ class CCSDEnergyCalculator():
     def tau(self, a, b, i, j, ts, td):
         tau = td[a, b, i, j] + ts[a, i] * ts[b, j] - ts[b, i] * ts[a, j]
         return tau
-
 
     # We need to update our intermediates at the beginning, and
     # at the end of each iteration. Each iteration provides a new
@@ -174,11 +177,11 @@ class CCSDEnergyCalculator():
                         for n in range(0, self.N):
                             Wmbej[m, b, e, j] += -ts[b, n] * spin_int[m, n, e, j]
                             for f in range(self.N, self.dim):
-                                Wmbej[m, b, e, j] += -(0.5 * td[f, b, j, n] + ts[f, j] * ts[b, n]) * spin_int[
-                                    m, n, e, f]
+                                Wmbej[m, b, e, j] += (
+                                    -(0.5 * td[f, b, j, n] + ts[f, j] * ts[b, n]) * spin_int[m, n, e, f]
+                                )
 
         return Fae, Fmi, Fme, Wmnij, Wabef, Wmbej
-
 
     # Stanton eq (1)
     def makeT1(self, fs, ts, td, spin_int, Dai, Fae, Fmi, Fme):
@@ -213,14 +216,18 @@ class CCSDEnergyCalculator():
                         for e in range(self.N, self.dim):
                             tdnew[a, b, i, j] += td[a, e, i, j] * Fae[b, e] - td[b, e, i, j] * Fae[a, e]
                             for m in range(0, self.N):
-                                tdnew[a, b, i, j] += -0.5 * td[a, e, i, j] * ts[b, m] * Fme[m, e] + 0.5 * td[
-                                    b, e, i, j] * ts[a, m] * Fme[m, e]
+                                tdnew[a, b, i, j] += (
+                                    -0.5 * td[a, e, i, j] * ts[b, m] * Fme[m, e]
+                                    + 0.5 * td[b, e, i, j] * ts[a, m] * Fme[m, e]
+                                )
                                 continue
                         for m in range(0, self.N):
                             tdnew[a, b, i, j] += td[a, b, j, m] * Fmi[m, i] - td[a, b, i, m] * Fmi[m, j]
                             for e in range(self.N, self.dim):
-                                tdnew[a, b, i, j] += -0.5 * td[a, b, i, m] * ts[e, j] * Fme[m, e] + 0.5 * td[
-                                    a, b, j, m] * ts[e, i] * Fme[m, e]
+                                tdnew[a, b, i, j] += (
+                                    -0.5 * td[a, b, i, m] * ts[e, j] * Fme[m, e]
+                                    + 0.5 * td[a, b, j, m] * ts[e, i] * Fme[m, e]
+                                )
                                 continue
                         for e in range(self.N, self.dim):
                             tdnew[a, b, i, j] += ts[e, i] * spin_int[a, b, e, j] - ts[e, j] * spin_int[a, b, e, i]
@@ -230,14 +237,18 @@ class CCSDEnergyCalculator():
                         for m in range(0, self.N):
                             tdnew[a, b, i, j] += -ts[a, m] * spin_int[m, b, i, j] + ts[b, m] * spin_int[m, a, i, j]
                             for e in range(self.N, self.dim):
-                                tdnew[a, b, i, j] += td[a, e, i, m] * Wmbej[m, b, e, j] - ts[e, i] * ts[a, m] * \
-                                                     spin_int[m, b, e, j]
-                                tdnew[a, b, i, j] += -td[a, e, j, m] * Wmbej[m, b, e, i] + ts[e, j] * ts[a, m] * \
-                                                     spin_int[m, b, e, i]
-                                tdnew[a, b, i, j] += -td[b, e, i, m] * Wmbej[m, a, e, j] + ts[e, i] * ts[b, m] * \
-                                                     spin_int[m, a, e, j]
-                                tdnew[a, b, i, j] += td[b, e, j, m] * Wmbej[m, a, e, i] - ts[e, j] * ts[b, m] * \
-                                                     spin_int[m, a, e, i]
+                                tdnew[a, b, i, j] += (
+                                    td[a, e, i, m] * Wmbej[m, b, e, j] - ts[e, i] * ts[a, m] * spin_int[m, b, e, j]
+                                )
+                                tdnew[a, b, i, j] += (
+                                    -td[a, e, j, m] * Wmbej[m, b, e, i] + ts[e, j] * ts[a, m] * spin_int[m, b, e, i]
+                                )
+                                tdnew[a, b, i, j] += (
+                                    -td[b, e, i, m] * Wmbej[m, a, e, j] + ts[e, i] * ts[b, m] * spin_int[m, a, e, j]
+                                )
+                                tdnew[a, b, i, j] += (
+                                    td[b, e, j, m] * Wmbej[m, a, e, i] - ts[e, j] * ts[b, m] * spin_int[m, a, e, i]
+                                )
                                 continue
                             for n in range(0, self.N):
                                 tdnew[a, b, i, j] += 0.5 * self.tau(a, b, m, n, ts, td) * Wmnij[m, n, i, j]
@@ -252,6 +263,8 @@ class CCSDEnergyCalculator():
                 ECCSD += fs[i, a] * ts[a, i]
                 for j in range(0, self.N):
                     for b in range(self.N, self.dim):
-                        ECCSD += 0.25 * spin_int[i, j, a, b] * td[a, b, i, j] + 0.5 * spin_int[i, j, a, b] * (
-                        ts[a, i]) * (ts[b, j])
+                        ECCSD += (
+                            0.25 * spin_int[i, j, a, b] * td[a, b, i, j]
+                            + 0.5 * spin_int[i, j, a, b] * (ts[a, i]) * (ts[b, j])
+                        )
         return ECCSD

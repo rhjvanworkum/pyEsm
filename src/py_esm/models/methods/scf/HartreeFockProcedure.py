@@ -2,7 +2,6 @@ import numpy as np
 
 
 class HartreeFockProcedure:
-
     def __init__(self, mol, basis):
         self.basis = basis
         self.mol = mol
@@ -17,7 +16,7 @@ class HartreeFockProcedure:
         self.P = np.zeros((self.basis.n_basis, self.basis.n_basis), dtype=np.float64)
 
         e_s, U = np.linalg.eig(self.basis.overlap)
-        diag_s = np.diag(e_s ** -0.5)
+        diag_s = np.diag(e_s**-0.5)
         self.X = np.dot(U, np.dot(diag_s, U.T))
 
     def run_hf(self, tol, max_steps=100, DIIS=False, report_iterations=False):
@@ -34,13 +33,14 @@ class HartreeFockProcedure:
             self.C_list = []
 
         for n in range(max_steps):
-
             G = np.zeros((B, B), dtype=np.float64)
             for i in range(B):
                 for j in range(B):
                     for x in range(B):
                         for y in range(B):
-                            G[i, j] += self.P[x, y] * (2 * self.basis.coulomb([i, j, x, y]) - self.basis.exchange([i, x, j, y]))
+                            G[i, j] += self.P[x, y] * (
+                                2 * self.basis.coulomb([i, j, x, y]) - self.basis.exchange([i, x, j, y])
+                            )
 
             Fock = H_core + G
 
@@ -78,9 +78,9 @@ class HartreeFockProcedure:
             if np.linalg.norm(self.P - self.P_previous) < tol:
                 # calculate dipole moments
                 for i in range(3):
-                    self.basis.mu[i] = -2 * np.trace(np.dot(self.P, self.basis.M[i])) + \
-                                     sum([atom.charge * (atom.coordinates[i] -
-                                                         self.mol.center_of_charge[i]) for atom in self.mol.atoms])
+                    self.basis.mu[i] = -2 * np.trace(np.dot(self.P, self.basis.M[i])) + sum(
+                        [atom.charge * (atom.coordinates[i] - self.mol.center_of_charge[i]) for atom in self.mol.atoms]
+                    )
                 self.basis.mu *= 2.541765
 
                 break

@@ -1,17 +1,16 @@
-from openbabel.pybel import readstring, ob
-# from rdkit import Chem
-# from rdkit.Chem import AllChem
-# from rdkit.Chem.rdmolfiles import MolFragmentToSmarts
-from pysmiles import read_smiles
-import numpy as np
-from scipy.spatial.transform import Rotation as rot
 import functools
 
-from py_esm.helpers.geometry import sort_bend_angle_atoms, sort_torsion_bonds, sort_bend_angle
+import numpy as np
+from openbabel.pybel import ob, readstring
+from pysmiles import read_smiles
+from scipy.spatial.transform import Rotation as rot
+
+from py_esm.helpers.geometry import sort_bend_angle, sort_bend_angle_atoms, sort_torsion_bonds
 from py_esm.models.Atom import Atom
 from py_esm.utils.data import PySmilesCopy
 
 ob.obErrorLog.StopLogging()
+
 
 class Molecule:
     """
@@ -27,7 +26,6 @@ class Molecule:
         :param smiles: smiles string
         """
 
-
         # Cheminformatics section
         self.smiles = smiles
 
@@ -36,16 +34,10 @@ class Molecule:
 
         self.mol_formula = self.pybel_mol.formula
 
-        # self.rd_mol = Chem.MolFromSmiles(smiles)
-        # self.rd_mol = Chem.AddHs(self.rd_mol)
-        # AllChem.EmbedMolecule(self.rd_mol)
-        # AllChem.MMFFOptimizeMolecule(self.rd_mol)
-
         try:
             self.pysmiles_mol = read_smiles(smiles, explicit_hydrogen=True)
         except ValueError:
             self.pysmiles_mol = PySmilesCopy([0, 1, 1])
-
 
         # compositional section
         self.natoms = len(self.pybel_mol.atoms)
@@ -59,7 +51,7 @@ class Molecule:
         # geometrical section
         self.bonds = []
         self.bond_orders = []
-        for bond in self.pysmiles_mol.edges(data='order'):
+        for bond in self.pysmiles_mol.edges(data="order"):
             self.bonds.append(bond[:-1])
             self.bond_orders.append(bond[2])
 
@@ -78,7 +70,6 @@ class Molecule:
                     index2 = [atom for atom in middle_bond if atom != index1][0]
                     bonds2 = self.get_bonds(index2)
                     if len(bonds2) >= 2:
-
                         if i == len(bonds) - 1:
                             bond1 = bonds[0]
                         else:
@@ -91,17 +82,6 @@ class Molecule:
                         self.torsions.append(sort_torsion_bonds(bond1, middle_bond, bond2))
             else:
                 continue
-
-    """ commented this out because of the rdkit dependecy """
-    # @classmethod
-    # def from_molfile(cls, file):
-    #     """
-    #     :param file: asbolute path to the Mol file
-    #     :return: Molecule class
-    #     """
-    #     mol = Chem.MolFromMolFile(file)
-    #     smiles = Chem.MolToSmiles(mol)
-    #     return cls(smiles)
 
     def set_atom_positions(self, atoms, positions):
         """
@@ -140,12 +120,15 @@ class Molecule:
 
     @property
     def center_of_charge(self):
-        return np.array([sum([atom.charge * atom.coordinates[0] for atom in self.atoms]),
-                         sum([atom.charge * atom.coordinates[1] for atom in self.atoms]),
-                         sum([atom.charge * atom.coordinates[2] for atom in self.atoms])]) * \
-                         (1.0 / sum([atom.charge for atom in self.atoms]))
+        return np.array(
+            [
+                sum([atom.charge * atom.coordinates[0] for atom in self.atoms]),
+                sum([atom.charge * atom.coordinates[1] for atom in self.atoms]),
+                sum([atom.charge * atom.coordinates[2] for atom in self.atoms]),
+            ]
+        ) * (1.0 / sum([atom.charge for atom in self.atoms]))
 
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- per-instance memoization; Molecule is short-lived
     def get_nbonds(self, index):
         """
         :param index: index of atom in the atoms list
@@ -158,7 +141,7 @@ class Molecule:
 
         return n
 
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- per-instance memoization; Molecule is short-lived
     def get_bonds(self, index):
         """
         :param index: index of atom in the atoms list
@@ -231,9 +214,10 @@ class Molecule:
         Ejk = self.norm_dist_vec([torsion[1], torsion[2]])
         Ekl = self.norm_dist_vec([torsion[2], torsion[3]])
 
-        tau = (np.cross(Eij, Ejk).dot(np.cross(Ejk, Ekl))) / \
-              (np.sin(self.get_bend_angle([torsion[0], torsion[1], torsion[2]])) *
-               np.sin(self.get_bend_angle([torsion[1], torsion[2], torsion[3]])))
+        tau = (np.cross(Eij, Ejk).dot(np.cross(Ejk, Ekl))) / (
+            np.sin(self.get_bend_angle([torsion[0], torsion[1], torsion[2]]))
+            * np.sin(self.get_bend_angle([torsion[1], torsion[2], torsion[3]]))
+        )
 
         while tau > 1 or tau < -1:
             if tau > 1:
@@ -242,32 +226,6 @@ class Molecule:
                 tau += 2
 
         return np.arccos(tau) / np.pi * 180
-
-    """ ForceFields are no longer being used in this project """
-    # def get_smart_string(self, atoms, isTorsion):
-    #     """
-    #     :param atoms: indices of the atoms
-    #     :param isTorsion: Bool indicating a torsional term(4 atoms) or not
-    #     :return: smart string of the molecule fragment, specified by the
-    #     atoms
-    #     """
-    #     nbonds = []
-    #     for atom in atoms:
-    #         nbonds.append(len(self.get_bonds(atom)))
-    #
-    #     interbonds = MolFragmentToSmarts(self.rd_mol, atoms).replace('(', '').replace(')', '').split(']')
-    #
-    #     smarts = ''
-    #     for i in range(len(atoms)):
-    #         if i == len(atoms) - 1:
-    #             end = ''
-    #         else:
-    #             end = interbonds[i + 1][0]
-    #         if (nbonds[i] > 1 and self.atoms[atoms[i]].atom == 6) or (self.atoms[atoms[i]].atom > 1 and isTorsion):
-    #             smarts += '[#' + str(self.atoms[atoms[i]].atom) + 'X' + str(nbonds[i]) + ':' + str(i + 1) + ']' + end
-    #         else:
-    #             smarts += '[#' + str(self.atoms[atoms[i]].atom) + ':' + str(i + 1) + ']' + end
-    #     return smarts.replace('.', '-')
 
     def iterate_atoms(self, atom, bonds):
         """
@@ -342,7 +300,6 @@ class Molecule:
             angles = self.get_angles_like(dof)
             # calculate needed updates
             for a in angles:
-
                 # sort the angle array
                 a = sort_bend_angle_atoms(a, [self.get_bonds(i) for i in a])
 
@@ -355,7 +312,7 @@ class Molecule:
                 norm_vec /= np.linalg.norm(norm_vec)
 
                 for atom in self.iterate_atoms(a[0], [(a[0], a[1])]):
-                    rotation_vector = - diff * norm_vec
+                    rotation_vector = -diff * norm_vec
                     rotation = rot.from_rotvec(rotation_vector)
                     self.atoms[atom].coordinates = rotation.apply(self.atoms[atom].coordinates)
 

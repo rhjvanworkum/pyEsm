@@ -7,7 +7,6 @@ from py_esm.utils.linalg import get_magnitude
 
 
 class AtomicGrid:
-
     def __init__(self, atom):
 
         grid = LegendreGrid(atom)
@@ -17,10 +16,14 @@ class AtomicGrid:
         for r_rad, w_rad, n_ang_points in grid:
             for x_ang, y_ang, z_ang, w_ang in lebedev[n_ang_points]:
                 w = w_rad * w_ang
-                self.points.append((r_rad * x_ang + atom.coordinates[0],
-                                    r_rad * y_ang + atom.coordinates[1],
-                                    r_rad * z_ang + atom.coordinates[2],
-                                    w))
+                self.points.append(
+                    (
+                        r_rad * x_ang + atom.coordinates[0],
+                        r_rad * y_ang + atom.coordinates[1],
+                        r_rad * z_ang + atom.coordinates[2],
+                        w,
+                    )
+                )
 
         self.points = np.array(self.points, dtype=float)
         self.n_points = self.points.shape[0]
@@ -53,17 +56,16 @@ def BeckeTransform(x, r0, R_max):
 
 
 def ang_mesh(fraction, fineness):
-    ang_levels = [
-        [6, 14, 26, 26, 14],
-        [50, 50, 110, 50, 26],
-        [50, 110, 194, 110, 50],
-        [194, 194, 194, 194, 194]
-    ]
+    ang_levels = [[6, 14, 26, 26, 14], [50, 50, 110, 50, 26], [50, 110, 194, 110, 50], [194, 194, 194, 194, 194]]
     alevs = ang_levels[fineness]
 
     nang = alevs[0]
-    if fraction > 0.4: nang = alevs[1]
-    if fraction > 0.5: nang = alevs[2]
-    if fraction > 0.7: nang = alevs[3]
-    if fraction > 0.8: nang = alevs[4]
+    if fraction > 0.4:
+        nang = alevs[1]
+    if fraction > 0.5:
+        nang = alevs[2]
+    if fraction > 0.7:
+        nang = alevs[3]
+    if fraction > 0.8:
+        nang = alevs[4]
     return nang

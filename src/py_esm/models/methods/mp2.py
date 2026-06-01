@@ -3,11 +3,12 @@ import numpy as np
 from py_esm.models.methods.scf.HartreeFockProcedure import HartreeFockProcedure
 
 
-def mp2_mol(mol, basis):
+def mp2_mol(mol, basis) -> tuple[np.ndarray, np.ndarray, float]:
     """
     MP2 calculation on a molecule
     :param mol: Molecule Object
-    :return: eigenvalues, eigenvectors and total energy of the system
+    :param basis: basis set providing the one- and two-electron integrals
+    :return: orbital energies, MO coefficients and HF+MP2 total energy (Hartree)
     """
 
     scf = HartreeFockProcedure(mol, basis)
@@ -18,8 +19,7 @@ def mp2_mol(mol, basis):
     return scf.E, scf.C, (scf.energy + calculator.calculate(scf.E))
 
 
-class MP2EnergyCalculator():
-
+class MP2EnergyCalculator:
     def __init__(self, N, dim, multi_electron_tensor):
         self.N = N
         self.spatial_dim = dim
@@ -39,7 +39,7 @@ class MP2EnergyCalculator():
                 for x in range(self.spatial_dim):
                     for y in range(x, self.spatial_dim):
                         denum = e_values[i] + e_values[j] - e_values[x] - e_values[y]
-                        if (denum != 0):
+                        if denum != 0:
                             e_mp2 += (self.met[i, j, x, y] - self.met[i, x, j, y]) ** 2 / denum
 
         return e_mp2
@@ -58,7 +58,7 @@ class MP2EnergyCalculator():
                         value2 = self.met[p // 2, s // 2, q // 2, r // 2] * (p % 2 == s % 2) * (q % 2 == r % 2)
                         spin_ints[p, q, r, s] = value1 - value2
 
-        fs = np.zeros((dim))
+        fs = np.zeros(dim)
         for i in range(dim):
             fs[i] = e_values[i // 2]
 

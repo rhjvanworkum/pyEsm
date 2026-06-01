@@ -1,14 +1,16 @@
-import numpy as np
-from itertools import permutations, product
+from itertools import product
 
-from py_esm.utils.linalg import get_2d_matrix_index, get_4d_matrix_index
+import numpy as np
+
+from py_esm.utils.linalg import get_4d_matrix_index
+
 
 def xyz_reader(file_name):
     """
     :param file_name: absolute path to the xyz file
     :return: natoms, list of atomic symbols, list of atomic coordinates
     """
-    file = open(file_name, 'r')
+    file = open(file_name)
 
     number_of_atoms = 0
     atom_types = []
@@ -18,8 +20,8 @@ def xyz_reader(file_name):
         if index == 0:
             try:
                 number_of_atoms = int(line.split()[0])
-            except:
-                print('your file does not seem compatible')
+            except (ValueError, IndexError):
+                print("your file does not seem compatible")
 
         if index >= 1:
             split = line.split()
@@ -30,21 +32,22 @@ def xyz_reader(file_name):
 
     return number_of_atoms, atom_types, atom_coordinates
 
+
 def read_2d_matrix(file_name):
     """
     :param file_name:
     :return:
     """
 
-    file = open(file_name, 'r')
+    file = open(file_name)
 
     for index, line in enumerate(file):
         if index == 0:
             try:
                 indices = int(line.split()[0])
                 array = np.zeros((indices, indices), dtype=np.float64)
-            except:
-                print('your file does not seem compatible')
+            except (ValueError, IndexError):
+                print("your file does not seem compatible")
 
         else:
             split = line.split()
@@ -63,16 +66,17 @@ def read_2d_matrix(file_name):
 
     return array
 
+
 def read_4d_matrix(file_name):
-    file = open(file_name, 'r')
+    file = open(file_name)
 
     for index, line in enumerate(file):
         if index == 0:
             try:
-                indices = int(line.split()[0])
+                int(line.split()[0])  # validate header line
                 array = {}
-            except:
-                print('your file does not seem compatible')
+            except (ValueError, IndexError):
+                print("your file does not seem compatible")
 
         else:
             split = line.split()
@@ -90,6 +94,7 @@ def read_4d_matrix(file_name):
 
     return array
 
+
 def print_sym_matrix(mat):
     for i in range(len(mat)):
         for j in range(0, i + 1):
@@ -97,7 +102,6 @@ def print_sym_matrix(mat):
 
 
 class PySmilesCopy:
-
     def __init__(self, bond):
         self.bonds = [bond]
 

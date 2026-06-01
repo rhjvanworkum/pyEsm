@@ -4,7 +4,6 @@ from py_esm.models.basis_set.CgtoBasisSet import CgtoBasisSet
 
 
 class PESConstructor:
-
     def __init__(self, molecule, basis, axis, dofs, method, dimensions, num_dim):
         self.m = molecule
         self.basis = basis
@@ -17,11 +16,13 @@ class PESConstructor:
         self.indices = np.zeros(num_dim, dtype=int)
 
     """ Sets element in the output array at the current index of the class """
+
     def set_value_in_output_array(self, value):
         index = np.ravel_multi_index(self.indices, self.dimensions)
         self.output_array[index] = value
 
     """ Get Element from an array ? """
+
     def get_element_from_array(self, array):
         element = 0
 
@@ -31,6 +32,7 @@ class PESConstructor:
         return element
 
     """ loop through all the coordinates in all the DOF's """
+
     def loop_through_coordinates(self, n):
         if n >= 1:
             for x in range(self.dimensions[n - 1]):
@@ -47,11 +49,13 @@ class PESConstructor:
             self.set_value_in_output_array(energy)
 
     """ returns the PES data in the right dimensionality """
+
     @property
     def data(self):
         return self.output_array.reshape(self.dimensions)
 
     """ returns a certain slice of the PES data """
+
     def get_slice(self, indices, values):
         axis = self.output_array.reshape(self.dimensions)
 
@@ -66,11 +70,13 @@ class PESConstructor:
         return axis
 
     """ returns all gradient equals zero points """
+
     @property
     def extrema(self):
         return None
 
     """ returns all the curvature equals zero points """
+
     @property
     def transitions(self):
         return None

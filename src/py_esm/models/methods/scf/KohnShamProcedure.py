@@ -5,7 +5,6 @@ from py_esm.models.grid.Grid import Grid
 
 
 class KohnShamProcedure:
-
     def __init__(self, mol, basis):
         self.basis = basis
         self.mol = mol
@@ -20,7 +19,7 @@ class KohnShamProcedure:
         self.P = np.zeros((self.basis.n_basis, self.basis.n_basis), dtype=np.float64)
 
         e_s, U = np.linalg.eig(self.basis.overlap)
-        diag_s = np.diag(e_s ** -0.5)
+        diag_s = np.diag(e_s**-0.5)
         self.X = np.dot(U, np.dot(diag_s, U.T))
 
     def run_hf(self, tol, max_steps=1000, DIIS=True):
@@ -36,7 +35,6 @@ class KohnShamProcedure:
             self.error_set = []
 
         for n in range(max_steps):
-
             e_xc, v_xc = get_xc(grid, 0.5 * self.P)
 
             J = np.zeros((B, B), dtype=np.float64)
@@ -81,9 +79,9 @@ class KohnShamProcedure:
             if np.linalg.norm(self.P - self.P_previous) < tol:
                 # calculate dipole moments
                 for i in range(3):
-                    self.basis.mu[i] = -2 * np.trace(np.dot(self.P, self.basis.M[i])) + \
-                                     sum([atom.charge * (atom.coordinates[i] -
-                                                         self.mol.center_of_charge[i]) for atom in self.mol.atoms])
+                    self.basis.mu[i] = -2 * np.trace(np.dot(self.P, self.basis.M[i])) + sum(
+                        [atom.charge * (atom.coordinates[i] - self.mol.center_of_charge[i]) for atom in self.mol.atoms]
+                    )
                 self.basis.mu *= 2.541765
 
                 break
@@ -129,7 +127,6 @@ class KohnShamProcedure:
 
         return F
 
-
     def solve_poisson_spectral(self, grid, rho):
         """Solve the radial poisson equation for a spherically symmetric density."""
         norm = grid.integrate(4 * np.pi * grid.points**2 * rho)
@@ -145,6 +142,6 @@ class KohnShamProcedure:
         v_h += alpha * grid.points
         v_h /= grid.points
 
-        e_h = 0.5 * grid.integrate(v_h * rho * 4 * np.pi * grid.points ** 2)
+        e_h = 0.5 * grid.integrate(v_h * rho * 4 * np.pi * grid.points**2)
 
         return e_h, v_h
