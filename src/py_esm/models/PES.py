@@ -4,6 +4,13 @@ from py_esm.models.basis_set.CgtoBasisSet import CgtoBasisSet
 
 
 class PESConstructor:
+    """Builds a potential-energy surface by scanning molecular degrees of freedom.
+
+    For each grid point along the requested degrees of freedom, the molecule geometry
+    is updated, a basis set is constructed and the chosen ``method`` is evaluated; the
+    resulting energies fill an ``num_dim``-dimensional output array.
+    """
+
     def __init__(self, molecule, basis, axis, dofs, method, dimensions, num_dim):
         self.m = molecule
         self.basis = basis

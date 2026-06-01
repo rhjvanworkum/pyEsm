@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(UV_LINK_MODE=copy uv run ruff format examples)",
-      "Bash(git log *)"
+      "Bash(git log *)",
+      "Bash(echo \"=== gates ===\")",
+      "Bash(UV_LINK_MODE=copy uv run ruff check src tests backend.py wsgi.py examples)",
+      "Bash(UV_LINK_MODE=copy uv run ruff format --check src tests backend.py wsgi.py examples)"
     ]
   }
 }

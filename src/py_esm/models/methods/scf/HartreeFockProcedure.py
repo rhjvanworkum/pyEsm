@@ -2,6 +2,12 @@ import numpy as np
 
 
 class HartreeFockProcedure:
+    """Restricted Hartree-Fock self-consistent-field solver (with optional DIIS).
+
+    Iterates the Roothaan equations to convergence; exposes the converged orbital
+    energies (``E``), MO coefficients (``C``) and total energy (``energy``).
+    """
+
     def __init__(self, mol, basis):
         self.basis = basis
         self.mol = mol

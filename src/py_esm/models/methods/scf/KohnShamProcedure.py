@@ -5,6 +5,12 @@ from py_esm.models.grid.Grid import Grid
 
 
 class KohnShamProcedure:
+    """Kohn-Sham DFT self-consistent-field solver (LSDA exchange-correlation).
+
+    Like :class:`HartreeFockProcedure`, but the Fock matrix is replaced by the
+    Kohn-Sham matrix, adding the exchange-correlation potential evaluated on a grid.
+    """
+
     def __init__(self, mol, basis):
         self.basis = basis
         self.mol = mol

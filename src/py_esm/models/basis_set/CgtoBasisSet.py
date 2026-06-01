@@ -10,6 +10,13 @@ from py_esm.utils.orbitals import ang_mom_dict
 
 
 class CgtoBasisSet:
+    """Contracted-Gaussian basis set for a molecule.
+
+    Fetches the basis-set definition from basissetexchange.org and pre-computes the
+    overlap (S), kinetic (T), nuclear-attraction (V), dipole (M) and two-electron
+    repulsion (``met``) integrals over the resulting basis functions.
+    """
+
     def __init__(self, mol, basis_set="sto-3g", grid=None):
 
         elements = sorted(list(set([atom.atom for atom in mol.atoms])))
@@ -115,6 +122,12 @@ class CgtoBasisSet:
 
 
 class PreComputedCgtoBasisSet:
+    """Basis set loaded from pre-computed integral files instead of the network.
+
+    Reads the S, T, V matrices and the two-electron integrals from disk (the format
+    written by :mod:`py_esm.utils.data`). Useful for offline, deterministic runs.
+    """
+
     def __init__(self, s_path, t_path, v_path, eri_path):
         self.S = read_2d_matrix(s_path)
         self.T = read_2d_matrix(t_path)
