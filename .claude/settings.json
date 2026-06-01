@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(UV_LINK_MODE=copy uv run ruff format examples)",
+      "Bash(git log *)"
+    ]
+  }
+}
