@@ -48,6 +48,8 @@ packages = ["src/py_esm"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+# repo root on the path so the root-level Flask backend module is importable in tests
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
